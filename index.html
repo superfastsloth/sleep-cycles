@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Sleep Cycles</title>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+
+<style>
+:root {
+  --bg: #000;
+  --track: rgba(255,255,255,.12);
+  --fill: rgba(255,255,255,.9);
+  --white: #fff;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--white);
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#dial {
+  margin-top: 48px;
+  width: 300px;
+  height: 300px;
+  touch-action: none;
+}
+
+svg { width: 100%; height: 100%; }
+
+.track {
+  fill: none;
+  stroke: var(--track);
+  stroke-width: 18;
+}
+
+.progress {
+  fill: none;
+  stroke: var(--fill);
+  stroke-width: 18;
+  stroke-linecap: round;
+  transform-origin: 50% 50%;
+}
+
+.center {
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+#value {
+  font-size: 72px;
+  font-weight: 500;
+}
+
+#label {
+  font-size: 14px;
+  opacity: .5;
+  letter-spacing: .08em;
+}
+
+.controls {
+  margin-top: 32px;
+  display: flex;
+  gap: 32px;
+  opacity: .85;
+}
+
+.controls button {
+  background: none;
+  border: none;
+  color: var(--white);
+  font-size: 14px;
+  opacity: .4;
+}
+
+.controls button.active { opacity: 1; }
+
+.list {
+  margin-top: 40px;
+  width: 90%;
+  max-width: 420px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  font-size: 16px;
+  opacity: .7;
+}
+
+.row strong { opacity: 1; }
+</style>
+</head>
+
+<body>
+
+<div id="dial">
+<svg viewBox="0 0 300 300">
+  <circle class="track" cx="150" cy="150" r="120"/>
+  <circle class="progress" cx="150" cy="150" r="120"
+    stroke-dasharray="754"
+    stroke-dashoffset="754"
+    transform="rotate(-90 150 150)"/>
+  <text id="value" class="center" x="150" y="145">5</text>
+  <text id="label" class="center" x="150" y="175">CYCLES</text>
+</svg>
+</div>
+
+<div class="controls">
+  <div>
+    <button class="mode active">Sleep now</button>
+  </div>
+  <div>
+    <button class="alarm active" data-n="1">1</button>
+    <button class="alarm" data-n="2">2</button>
+    <button class="alarm" data-n="3">3</button>
+  </div>
+</div>
+
+<div class="list" id="list"></div>
+
+<script>
+const dial = document.getElementById('dial');
+const progress = document.querySelector('.progress');
+const valueEl = document.getElementById('value');
+const list = document.getElementById('list');
+
+let cycles = 5;
+let alarms = 1;
+const R = 120;
+const CIRC = 2 * Math.PI * R;
+
+function round5(d) {
+  const m = 5 * 60000;
+  return new Date(Math.round(d.getTime() / m) * m);
+}
+
+function updateDial() {
+  progress.style.strokeDashoffset = CIRC * (1 - cycles / 7);
+  valueEl.textContent = cycles;
+  updateList();
+}
+
+function updateList() {
+  list.innerHTML = '';
+  const base = new Date(Date.now() + 15 * 60000);
+
+  for (let i = 0; i < alarms; i++) {
+    const t = round5(new Date(base.getTime() + (cycles + i) * 90 * 60000));
+    const h = String(t.getHours()).padStart(2,'0');
+    const m = String(t.getMinutes()).padStart(2,'0');
+
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<span>Cycle ${cycles + i}</span><strong>${h}:${m}</strong>`;
+    row.onclick = () => {
+      location.href =
+        `shortcuts://run-shortcut?name=Set%20Sleep%20Alarm&input=text&text=${h}:${m}`;
+    };
+    list.appendChild(row);
+  }
+}
+
+function angleFromEvent(e) {
+  const rect = dial.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let a = Math.atan2(e.clientY - cy, e.clientX - cx) + Math.PI / 2;
+  if (a < 0) a += Math.PI * 2;
+  return a;
+}
+
+let dragging = false;
+
+dial.addEventListener('pointerdown', e => {
+  dragging = true;
+  dial.setPointerCapture(e.pointerId);
+});
+
+dial.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const a = angleFromEvent(e);
+  const step = Math.round((a / (Math.PI * 2)) * 7);
+  cycles = Math.min(7, Math.max(1, step || 1));
+  updateDial();
+});
+
+dial.addEventListener('pointerup', e => {
+  dragging = false;
+  dial.releasePointerCapture(e.pointerId);
+});
+
+document.querySelectorAll('.alarm').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.alarm').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    alarms = +b.dataset.n;
+    updateList();
+  };
+});
+
+updateDial();
+</script>
+
+</body>
+</html>
